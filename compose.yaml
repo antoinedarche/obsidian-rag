@@ -1,0 +1,55 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: koreef-qdrant
+    restart: unless-stopped
+
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+
+    volumes:
+      - ${QDRANT_DATA_PATH}:/qdrant/storage
+
+  obsidian-indexer:
+    build:
+      context: ./indexer
+
+    container_name: obsidian-indexer
+
+    depends_on:
+      - qdrant
+
+    environment:
+      OBSIDIAN_ROOT: /vaults
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL}
+
+    volumes:
+      - ${OBSIDIAN_ROOT}:/vaults:ro
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  obsidian-mcp:
+    build:
+      context: ./mcp
+    container_name: obsidian-mcp
+    restart: unless-stopped
+    depends_on:
+      - qdrant
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL}
+    ports:
+      - "8787:8787"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
